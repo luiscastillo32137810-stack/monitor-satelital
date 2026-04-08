@@ -1,0 +1,492 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" >
+    <title data-id="th-modified">Web Page</title>
+    
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" >
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" >
+    
+    <style>
+        :root {
+            --primary-red: #d32f2f;
+            --dark-red: #b71c1c;
+            --bg-light: #f8f9fa;
+        }
+
+        body, html { 
+            margin: 0; 
+            padding: 0;
+            height: 100%;
+            font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; 
+            background: var(--bg-light);
+            overflow: hidden; /* Evita scroll doble en móviles */
+        }
+
+        /* Contenedor Principal Flexbox */
+        .main-container {
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+        }
+
+        .header-panel { 
+            padding: 12px 20px; 
+            background: var(--primary-red); 
+            color: white; 
+            box-shadow: 0 2px 10px rgba(0,0,0,0.3);
+            z-index: 1001;
+        }
+
+        .header-content {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 15px;
+        }
+
+        .header-panel h1 {
+            margin: 0;
+            font-size: clamp(16px, 4vw, 22px); /* Tamaño fluido */
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .header-icon {
+            width: 32px;
+            height: 32px;
+        }
+
+        .subtitle {
+            font-size: 12px;
+            text-align: center;
+            margin-top: 4px;
+            opacity: 0.85;
+        }
+
+        .info-bar {
+            background: #fff;
+            padding: 8px 15px;
+            border-bottom: 1px solid #ddd;
+            font-size: 13px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        #map { 
+            flex-grow: 1; /* El mapa toma el resto del espacio */
+            width: 100%; 
+            z-index: 1;
+        }
+
+        /* Estilo de la Leyenda Responsiva */
+        .legend {
+            background: rgba(255, 255, 255, 0.95);
+            padding: 12px;
+            border-radius: 8px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+            font-size: 12px;
+            line-height: 18px;
+            color: #333;
+            border: 1px solid #ccc;
+        }
+
+        .legend-item {
+            display: flex;
+            align-items: center;
+            margin-bottom: 4px;
+        }
+
+        .legend-color {
+            width: 14px;
+            height: 14px;
+            border-radius: 3px;
+            margin-right: 8px;
+        }
+
+        /* Popups personalizados */
+        .leaflet-popup-content-wrapper {
+            border-radius: 8px;
+            padding: 5px;
+        }
+        
+        .popup-header {
+            border-bottom: 2px solid var(--primary-red);
+            margin-bottom: 8px;
+            padding-bottom: 4px;
+            font-weight: bold;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        /* Media Queries para ajustes finos */
+        @media (max-width: 600px) {
+            .header-content { flex-direction: column; gap: 5px; }
+            .info-bar { font-size: 11px; }
+            .legend { width: 120px; }
+        }
+    </style>
+<meta property="og:title" content="Web Page" data-id="th-modified" ><meta name="description" content="index" data-id="th-modified" ><meta property="og:description" content="index" data-id="th-modified" ><meta property="og:image" content="https://tiiny.host/assets/logo-purple-bg.png" data-id="th-modified" ><meta property="og:url" content="https://luiscastillo-dev.tiiny.site/" data-id="th-modified" ><meta property="og:type" content="website" data-id="th-modified" ><script defer data-domain="luiscastillo-dev.tiiny.site" src="https://analytics.tiiny.site/js/plausible.js"></script><script type="text/javascript" src="https://tiiny.host/ad-script.js"></script></head>
+<body>
+
+<div class="main-container">
+    <header class="header-panel">
+        <div class="header-content">
+            <img src="https://cdn-icons-png.flaticon.com/512/426/426833.png" class="header-icon" alt="Fuego">
+            <h1>Monitor de Focos de Calor - Región Centro Norte</h1>
+        </div>
+        <div class="subtitle">
+            <i class="fa-regular fa-calendar-days"></i> Enero 1-13, 2024 | 
+            <i class="fa-solid fa-location-dot"></i> Total: 173 puntos
+        </div>
+    </header>
+
+    <div class="info-bar">
+        <img src="https://cdn-icons-png.flaticon.com/512/6821/6821002.png" width="18" alt="Stats">
+        <span><strong>VISUALIZACIÓN:</strong> Filtro de confianza por color activo.</span>
+    </div>
+    
+    <div id="map"></div>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+    // Datos
+    const misPuntos = [
+            {"lat": 9.6166, "lon": -63.7155, "conf": 100.0, "fecha": "2024-01-01"},
+  {"lat": 9.6401, "lon": -63.579, "conf": 100.0, "fecha": "2024-01-01"},
+  {"lat": 9.646, "lon": -63.5451, "conf": 88.0, "fecha": "2024-01-01"},
+  {"lat": 9.6576, "lon": -63.6218, "conf": 100.0, "fecha": "2024-01-01"},
+  {"lat": 9.6446, "lon": -63.6499, "conf": 91.0, "fecha": "2024-01-01"},
+  {"lat": 9.6504, "lon": -63.6157, "conf": 100.0, "fecha": "2024-01-01"},
+  {"lat": 9.6105, "lon": -63.7503, "conf": 85.0, "fecha": "2024-01-01"},
+  {"lat": 9.6548, "lon": -63.6251, "conf": 90.0, "fecha": "2024-01-01"},
+  {"lat": 9.662, "lon": -63.6164, "conf": 100.0, "fecha": "2024-01-01"},
+  {"lat": 9.563, "lon": -63.3825, "conf": 83.0, "fecha": "2024-01-01"},
+  {"lat": 9.642, "lon": -63.5559, "conf": 100.0, "fecha": "2024-01-02"},
+  {"lat": 9.6407, "lon": -63.5649, "conf": 100.0, "fecha": "2024-01-02"},
+  {"lat": 9.6194, "lon": -63.7189, "conf": 100.0, "fecha": "2024-01-02"},
+  {"lat": 9.6181, "lon": -63.7279, "conf": 100.0, "fecha": "2024-01-02"},
+  {"lat": 9.6547, "lon": -63.5299, "conf": 100.0, "fecha": "2024-01-02"},
+  {"lat": 9.6534, "lon": -63.539, "conf": 88.0, "fecha": "2024-01-02"},
+  {"lat": 9.6496, "lon": -63.5662, "conf": 100.0, "fecha": "2024-01-02"},
+  {"lat": 9.6484, "lon": -63.5753, "conf": 100.0, "fecha": "2024-01-02"},
+  {"lat": 9.6525, "lon": -63.6188, "conf": 100.0, "fecha": "2024-01-02"},
+  {"lat": 9.6512, "lon": -63.6279, "conf": 100.0, "fecha": "2024-01-02"},
+  {"lat": 9.65, "lon": -63.6369, "conf": 84.0, "fecha": "2024-01-02"},
+  {"lat": 9.6813, "lon": -63.4746, "conf": 100.0, "fecha": "2024-01-02"},
+  {"lat": 9.7007, "lon": -63.5332, "conf": 87.0, "fecha": "2024-01-02"},
+  {"lat": 9.7286, "lon": -63.4627, "conf": 100.0, "fecha": "2024-01-02"},
+  {"lat": 9.7363, "lon": -63.4731, "conf": 83.0, "fecha": "2024-01-02"},
+  {"lat": 9.5593, "lon": -63.6273, "conf": 84.0, "fecha": "2024-01-02"},
+  {"lat": 9.7056, "lon": -63.5245, "conf": 98.0, "fecha": "2024-01-02"},
+  {"lat": 9.7318, "lon": -63.4532, "conf": 100.0, "fecha": "2024-01-02"},
+  {"lat": 9.7332, "lon": -63.4626, "conf": 96.0, "fecha": "2024-01-02"},
+  {"lat": 9.6788, "lon": -63.471, "conf": 100.0, "fecha": "2024-01-02"},
+  {"lat": 9.6607, "lon": -63.5283, "conf": 83.0, "fecha": "2024-01-02"},
+  {"lat": 9.6574, "lon": -63.5671, "conf": 93.0, "fecha": "2024-01-02"},
+  {"lat": 9.6559, "lon": -63.5578, "conf": 100.0, "fecha": "2024-01-02"},
+  {"lat": 9.6517, "lon": -63.5297, "conf": 94.0, "fecha": "2024-01-02"},
+  {"lat": 9.6568, "lon": -63.6243, "conf": 100.0, "fecha": "2024-01-02"},
+  {"lat": 9.6554, "lon": -63.615, "conf": 99.0, "fecha": "2024-01-02"},
+  {"lat": 9.6483, "lon": -63.5684, "conf": 100.0, "fecha": "2024-01-02"},
+  {"lat": 9.6469, "lon": -63.5591, "conf": 100.0, "fecha": "2024-01-02"},
+  {"lat": 9.6258, "lon": -63.7238, "conf": 100.0, "fecha": "2024-01-02"},
+  {"lat": 9.6244, "lon": -63.7146, "conf": 100.0, "fecha": "2024-01-02"},
+  {"lat": 9.5641, "lon": -63.6252, "conf": 92.0, "fecha": "2024-01-02"},
+  {"lat": 9.7272, "lon": -63.4637, "conf": 81.0, "fecha": "2024-01-02"},
+  {"lat": 9.6992, "lon": -63.5279, "conf": 81.0, "fecha": "2024-01-02"},
+  {"lat": 9.6544, "lon": -63.5311, "conf": 89.0, "fecha": "2024-01-02"},
+  {"lat": 9.6495, "lon": -63.5616, "conf": 91.0, "fecha": "2024-01-02"},
+  {"lat": 9.6404, "lon": -63.5629, "conf": 96.0, "fecha": "2024-01-02"},
+  {"lat": 9.7264, "lon": -63.4678, "conf": 83.0, "fecha": "2024-01-03"},
+  {"lat": 9.6481, "lon": -63.6306, "conf": 94.0, "fecha": "2024-01-03"},
+  {"lat": 9.6217, "lon": -63.7286, "conf": 90.0, "fecha": "2024-01-03"},
+  {"lat": 9.6477, "lon": -63.5672, "conf": 90.0, "fecha": "2024-01-03"},
+  {"lat": 9.6536, "lon": -63.5304, "conf": 85.0, "fecha": "2024-01-03"},
+  {"lat": 9.6498, "lon": -63.5746, "conf": 87.0, "fecha": "2024-01-03"},
+  {"lat": 9.6517, "lon": -63.5622, "conf": 89.0, "fecha": "2024-01-03"},
+  {"lat": 9.6145, "lon": -63.7348, "conf": 94.0, "fecha": "2024-01-03"},
+  {"lat": 9.6395, "lon": -63.573, "conf": 96.0, "fecha": "2024-01-03"},
+  {"lat": 9.6414, "lon": -63.5607, "conf": 92.0, "fecha": "2024-01-03"},
+  {"lat": 9.6452, "lon": -63.5361, "conf": 90.0, "fecha": "2024-01-03"},
+  {"lat": 9.5575, "lon": -63.6229, "conf": 92.0, "fecha": "2024-01-03"},
+  {"lat": 9.6528, "lon": -63.5328, "conf": 96.0, "fecha": "2024-01-04"},
+  {"lat": 9.6474, "lon": -63.5686, "conf": 100.0, "fecha": "2024-01-04"},
+  {"lat": 9.6818, "lon": -63.4768, "conf": 100.0, "fecha": "2024-01-04"},
+  {"lat": 9.565, "lon": -63.6299, "conf": 99.0, "fecha": "2024-01-04"},
+  {"lat": 9.646, "lon": -63.5573, "conf": 94.0, "fecha": "2024-01-04"},
+  {"lat": 9.6475, "lon": -63.5679, "conf": 100.0, "fecha": "2024-01-04"},
+  {"lat": 9.651, "lon": -63.524, "conf": 100.0, "fecha": "2024-01-04"},
+  {"lat": 9.6525, "lon": -63.5346, "conf": 99.0, "fecha": "2024-01-04"},
+  {"lat": 9.6559, "lon": -63.5283, "conf": 100.0, "fecha": "2024-01-04"},
+  {"lat": 9.7335, "lon": -63.4526, "conf": 94.0, "fecha": "2024-01-04"},
+  {"lat": 9.7351, "lon": -63.4632, "conf": 89.0, "fecha": "2024-01-04"},
+  {"lat": 9.656, "lon": -63.5353, "conf": 81.0, "fecha": "2024-01-04"},
+  {"lat": 9.6546, "lon": -63.5249, "conf": 83.0, "fecha": "2024-01-04"},
+  {"lat": 9.6123, "lon": -63.7227, "conf": 89.0, "fecha": "2024-01-04"},
+  {"lat": 9.6106, "lon": -63.7358, "conf": 89.0, "fecha": "2024-01-04"},
+  {"lat": 9.6855, "lon": -63.4692, "conf": 87.0, "fecha": "2024-01-05"},
+  {"lat": 9.652, "lon": -63.6369, "conf": 100.0, "fecha": "2024-01-05"},
+  {"lat": 9.6545, "lon": -63.6162, "conf": 100.0, "fecha": "2024-01-05"},
+  {"lat": 9.6265, "lon": -63.7394, "conf": 85.0, "fecha": "2024-01-05"},
+  {"lat": 9.6289, "lon": -63.7189, "conf": 86.0, "fecha": "2024-01-05"},
+  {"lat": 9.6463, "lon": -63.5723, "conf": 100.0, "fecha": "2024-01-05"},
+  {"lat": 9.6488, "lon": -63.5511, "conf": 89.0, "fecha": "2024-01-05"},
+  {"lat": 9.6514, "lon": -63.5298, "conf": 84.0, "fecha": "2024-01-05"},
+  {"lat": 9.6135, "lon": -63.7377, "conf": 95.0, "fecha": "2024-01-05"},
+  {"lat": 9.6159, "lon": -63.7171, "conf": 94.0, "fecha": "2024-01-05"},
+  {"lat": 9.6547, "lon": -63.6317, "conf": 100.0, "fecha": "2024-01-05"},
+  {"lat": 9.6735, "lon": -63.4837, "conf": 88.0, "fecha": "2024-01-05"},
+  {"lat": 9.6495, "lon": -63.5671, "conf": 100.0, "fecha": "2024-01-05"},
+  {"lat": 9.6154, "lon": -63.7323, "conf": 100.0, "fecha": "2024-01-05"},
+  {"lat": 9.618, "lon": -63.7118, "conf": 82.0, "fecha": "2024-01-05"},
+  {"lat": 9.5629, "lon": -63.6351, "conf": 91.0, "fecha": "2024-01-05"},
+  {"lat": 9.6843, "lon": -63.4677, "conf": 98.0, "fecha": "2024-01-05"},
+  {"lat": 9.617, "lon": -63.7223, "conf": 100.0, "fecha": "2024-01-05"},
+  {"lat": 9.631, "lon": -63.72, "conf": 83.0, "fecha": "2024-01-05"},
+  {"lat": 9.6482, "lon": -63.5638, "conf": 100.0, "fecha": "2024-01-05"},
+  {"lat": 9.6565, "lon": -63.6138, "conf": 100.0, "fecha": "2024-01-05"},
+  {"lat": 9.647, "lon": -63.6102, "conf": 91.0, "fecha": "2024-01-05"},
+  {"lat": 9.6525, "lon": -63.5582, "conf": 100.0, "fecha": "2024-01-05"},
+  {"lat": 9.6254, "lon": -63.7333, "conf": 83.0, "fecha": "2024-01-05"},
+  {"lat": 9.6163, "lon": -63.7294, "conf": 88.0, "fecha": "2024-01-05"},
+  {"lat": 9.6556, "lon": -63.6208, "conf": 83.0, "fecha": "2024-01-05"},
+  {"lat": 9.6463, "lon": -63.5742, "conf": 85.0, "fecha": "2024-01-05"},
+  {"lat": 9.622, "lon": -63.721, "conf": 86.0, "fecha": "2024-01-05"},
+  {"lat": 9.6413, "lon": -63.5557, "conf": 83.0, "fecha": "2024-01-05"},
+  {"lat": 9.6371, "lon": -63.5799, "conf": 82.0, "fecha": "2024-01-05"},
+  {"lat": 9.6117, "lon": -63.7263, "conf": 89.0, "fecha": "2024-01-05"},
+  {"lat": 9.6427, "lon": -63.631, "conf": 91.0, "fecha": "2024-01-05"},
+  {"lat": 9.6493, "lon": -63.6177, "conf": 81.0, "fecha": "2024-01-06"},
+  {"lat": 9.6522, "lon": -63.6234, "conf": 84.0, "fecha": "2024-01-06"},
+  {"lat": 9.6782, "lon": -63.4771, "conf": 92.0, "fecha": "2024-01-06"},
+  {"lat": 9.6477, "lon": -63.6293, "conf": 100.0, "fecha": "2024-01-06"},
+  {"lat": 9.6491, "lon": -63.6185, "conf": 85.0, "fecha": "2024-01-06"},
+  {"lat": 9.6203, "lon": -63.7286, "conf": 100.0, "fecha": "2024-01-06"},
+  {"lat": 9.6477, "lon": -63.5333, "conf": 90.0, "fecha": "2024-01-06"},
+  {"lat": 9.5548, "lon": -63.6315, "conf": 83.0, "fecha": "2024-01-06"},
+  {"lat": 9.6427, "lon": -63.5599, "conf": 100.0, "fecha": "2024-01-07"},
+  {"lat": 9.6413, "lon": -63.5704, "conf": 100.0, "fecha": "2024-01-07"},
+  {"lat": 9.6203, "lon": -63.7267, "conf": 100.0, "fecha": "2024-01-07"},
+  {"lat": 9.6565, "lon": -63.5297, "conf": 100.0, "fecha": "2024-01-07"},
+  {"lat": 9.6551, "lon": -63.5402, "conf": 87.0, "fecha": "2024-01-07"},
+  {"lat": 9.6522, "lon": -63.5613, "conf": 100.0, "fecha": "2024-01-07"},
+  {"lat": 9.6508, "lon": -63.5718, "conf": 100.0, "fecha": "2024-01-07"},
+  {"lat": 9.6732, "lon": -63.478, "conf": 95.0, "fecha": "2024-01-07"},
+  {"lat": 9.6533, "lon": -63.6255, "conf": 100.0, "fecha": "2024-01-07"},
+  {"lat": 9.6519, "lon": -63.6358, "conf": 100.0, "fecha": "2024-01-07"},
+  {"lat": 9.6829, "lon": -63.4794, "conf": 100.0, "fecha": "2024-01-07"},
+  {"lat": 9.6994, "lon": -63.5313, "conf": 89.0, "fecha": "2024-01-07"},
+  {"lat": 9.7285, "lon": -63.4592, "conf": 100.0, "fecha": "2024-01-07"},
+  {"lat": 9.7271, "lon": -63.4698, "conf": 81.0, "fecha": "2024-01-07"},
+  {"lat": 9.7367, "lon": -63.4713, "conf": 87.0, "fecha": "2024-01-07"},
+  {"lat": 9.7046, "lon": -63.5227, "conf": 82.0, "fecha": "2024-01-07"},
+  {"lat": 9.7337, "lon": -63.4595, "conf": 93.0, "fecha": "2024-01-07"},
+  {"lat": 9.5657, "lon": -63.6291, "conf": 97.0, "fecha": "2024-01-07"},
+  {"lat": 9.623, "lon": -63.722, "conf": 100.0, "fecha": "2024-01-07"},
+  {"lat": 9.6481, "lon": -63.5704, "conf": 81.0, "fecha": "2024-01-07"},
+  {"lat": 9.6562, "lon": -63.6207, "conf": 100.0, "fecha": "2024-01-07"},
+  {"lat": 9.6524, "lon": -63.5308, "conf": 94.0, "fecha": "2024-01-07"},
+  {"lat": 9.6861, "lon": -63.4733, "conf": 100.0, "fecha": "2024-01-07"},
+  {"lat": 9.6537, "lon": -63.6162, "conf": 82.0, "fecha": "2024-01-07"},
+  {"lat": 9.6193, "lon": -63.7245, "conf": 100.0, "fecha": "2024-01-07"},
+  {"lat": 9.6583, "lon": -63.605, "conf": 96.0, "fecha": "2024-01-08"},
+  {"lat": 9.657, "lon": -63.597, "conf": 88.0, "fecha": "2024-01-08"},
+  {"lat": 9.6777, "lon": -63.4695, "conf": 86.0, "fecha": "2024-01-08"},
+  {"lat": 9.6139, "lon": -63.6992, "conf": 83.0, "fecha": "2024-01-08"},
+  {"lat": 9.6153, "lon": -63.6946, "conf": 83.0, "fecha": "2024-01-08"},
+  {"lat": 9.6202, "lon": -63.7367, "conf": 81.0, "fecha": "2024-01-08"},
+  {"lat": 9.6522, "lon": -63.5557, "conf": 82.0, "fecha": "2024-01-08"},
+  {"lat": 9.6415, "lon": -63.5634, "conf": 98.0, "fecha": "2024-01-08"},
+  {"lat": 9.6402, "lon": -63.5727, "conf": 92.0, "fecha": "2024-01-08"},
+  {"lat": 9.6731, "lon": -63.474, "conf": 96.0, "fecha": "2024-01-08"},
+  {"lat": 9.6514, "lon": -63.6217, "conf": 93.0, "fecha": "2024-01-08"},
+  {"lat": 9.5639, "lon": -63.6273, "conf": 100.0, "fecha": "2024-01-09"},
+  {"lat": 9.5625, "lon": -63.6371, "conf": 98.0, "fecha": "2024-01-09"},
+  {"lat": 9.6517, "lon": -63.528, "conf": 100.0, "fecha": "2024-01-09"},
+  {"lat": 9.6503, "lon": -63.5377, "conf": 100.0, "fecha": "2024-01-09"},
+  {"lat": 9.6475, "lon": -63.557, "conf": 100.0, "fecha": "2024-01-09"},
+  {"lat": 9.6461, "lon": -63.5667, "conf": 100.0, "fecha": "2024-01-09"},
+  {"lat": 9.6447, "lon": -63.5764, "conf": 100.0, "fecha": "2024-01-09"},
+  {"lat": 9.6236, "lon": -63.7225, "conf": 100.0, "fecha": "2024-01-09"},
+  {"lat": 9.6221, "lon": -63.7323, "conf": 100.0, "fecha": "2024-01-09"},
+  {"lat": 9.6553, "lon": -63.568, "conf": 100.0, "fecha": "2024-01-09"},
+  {"lat": 9.6483, "lon": -63.6166, "conf": 91.0, "fecha": "2024-01-09"},
+  {"lat": 9.6469, "lon": -63.6263, "conf": 100.0, "fecha": "2024-01-09"},
+  {"lat": 9.6455, "lon": -63.6361, "conf": 98.0, "fecha": "2024-01-09"},
+  {"lat": 9.6783, "lon": -63.473, "conf": 100.0, "fecha": "2024-01-09"},
+  {"lat": 9.677, "lon": -63.4826, "conf": 99.0, "fecha": "2024-01-09"},
+  {"lat": 9.6561, "lon": -63.6277, "conf": 100.0, "fecha": "2024-01-09"},
+  {"lat": 9.7057, "lon": -63.532, "conf": 100.0, "fecha": "2024-01-09"},
+  {"lat": 9.7324, "lon": -63.4773, "conf": 93.0, "fecha": "2024-01-09"},
+  {"lat": 9.6585, "lon": -63.528, "conf": 100.0, "fecha": "2024-01-09"},
+  {"lat": 9.655, "lon": -63.5651, "conf": 100.0, "fecha": "2024-01-09"},
+  {"lat": 9.6536, "lon": -63.5562, "conf": 95.0, "fecha": "2024-01-09"},
+  {"lat": 9.6554, "lon": -63.629, "conf": 100.0, "fecha": "2024-01-09"},
+  {"lat": 9.6541, "lon": -63.62, "conf": 100.0, "fecha": "2024-01-09"},
+  {"lat": 9.6474, "lon": -63.5753, "conf": 96.0, "fecha": "2024-01-09"},
+  {"lat": 9.6461, "lon": -63.5664, "conf": 100.0, "fecha": "2024-01-09"},
+  {"lat": 9.6448, "lon": -63.5575, "conf": 100.0, "fecha": "2024-01-09"},
+  {"lat": 9.6243, "lon": -63.7315, "conf": 86.0, "fecha": "2024-01-09"},
+  {"lat": 9.6229, "lon": -63.7226, "conf": 100.0, "fecha": "2024-01-09"},
+  {"lat": 9.564, "lon": -63.6308, "conf": 100.0, "fecha": "2024-01-09"},
+  {"lat": 9.6771, "lon": -63.4705, "conf": 100.0, "fecha": "2024-01-09"},
+  {"lat": 9.6785, "lon": -63.4794, "conf": 81.0, "fecha": "2024-01-09"},
+  {"lat": 9.7029, "lon": -63.5215, "conf": 85.0, "fecha": "2024-01-09"},
+  {"lat": 9.7042, "lon": -63.5304, "conf": 91.0, "fecha": "2024-01-09"},
+  {"lat": 9.7317, "lon": -63.4566, "conf": 100.0, "fecha": "2024-01-09"},
+  {"lat": 9.6776, "lon": -63.4719, "conf": 93.0, "fecha": "2024-01-09"},
+  {"lat": 9.7317, "lon": -63.4581, "conf": 87.0, "fecha": "2024-01-09"},
+  {"lat": 9.6204, "lon": -63.7167, "conf": 83.0, "fecha": "2024-01-09"},
+  {"lat": 9.6217, "lon": -63.7258, "conf": 100.0, "fecha": "2024-01-09"},
+  {"lat": 9.6537, "lon": -63.6225, "conf": 100.0, "fecha": "2024-01-09"},
+  {"lat": 9.655, "lon": -63.6315, "conf": 92.0, "fecha": "2024-01-09"},
+  {"lat": 9.6549, "lon": -63.567, "conf": 87.0, "fecha": "2024-01-09"},
+  {"lat": 9.6193, "lon": -63.7313, "conf": 100.0, "fecha": "2024-01-10"},
+  {"lat": 9.6545, "lon": -63.561, "conf": 93.0, "fecha": "2024-01-10"},
+  {"lat": 9.6477, "lon": -63.6186, "conf": 100.0, "fecha": "2024-01-10"},
+  {"lat": 9.68, "lon": -63.475, "conf": 95.0, "fecha": "2024-01-10"},
+  {"lat": 9.6394, "lon": -63.5586, "conf": 93.0, "fecha": "2024-01-10"},
+  {"lat": 9.6199, "lon": -63.7258, "conf": 100.0, "fecha": "2024-01-10"},
+  {"lat": 9.6413, "lon": -63.5534, "conf": 87.0, "fecha": "2024-01-10"},
+  {"lat": 9.7266, "lon": -63.4566, "conf": 81.0, "fecha": "2024-01-10"},
+  {"lat": 9.6105, "lon": -63.7284, "conf": 94.0, "fecha": "2024-01-10"},
+  {"lat": 9.6509, "lon": -63.6232, "conf": 97.0, "fecha": "2024-01-10"},
+  {"lat": 9.6484, "lon": -63.6389, "conf": 91.0, "fecha": "2024-01-10"},
+  {"lat": 9.3693, "lon": -64.5328, "conf": 95.0, "fecha": "2024-01-11"},
+  {"lat": 9.3779, "lon": -64.5395, "conf": 100.0, "fecha": "2024-01-11"},
+  {"lat": 9.7254, "lon": -63.4736, "conf": 86.0, "fecha": "2024-01-11"},
+  {"lat": 9.6409, "lon": -63.5583, "conf": 100.0, "fecha": "2024-01-11"},
+  {"lat": 9.6381, "lon": -63.5766, "conf": 88.0, "fecha": "2024-01-11"},
+  {"lat": 9.6152, "lon": -63.7241, "conf": 100.0, "fecha": "2024-01-11"},
+  {"lat": 9.6494, "lon": -63.5288, "conf": 95.0, "fecha": "2024-01-11"},
+  {"lat": 9.7376, "lon": -63.4754, "conf": 84.0, "fecha": "2024-01-11"},
+  {"lat": 9.6435, "lon": -63.5651, "conf": 100.0, "fecha": "2024-01-11"},
+  {"lat": 9.6405, "lon": -63.5834, "conf": 86.0, "fecha": "2024-01-11"},
+  {"lat": 9.6196, "lon": -63.712, "conf": 86.0, "fecha": "2024-01-11"},
+  {"lat": 9.6165, "lon": -63.7307, "conf": 100.0, "fecha": "2024-01-11"},
+  {"lat": 9.6558, "lon": -63.5668, "conf": 98.0, "fecha": "2024-01-11"},
+  {"lat": 9.6469, "lon": -63.6219, "conf": 100.0, "fecha": "2024-01-11"},
+  {"lat": 9.6439, "lon": -63.6404, "conf": 98.0, "fecha": "2024-01-11"},
+  {"lat": 9.6593, "lon": -63.6238, "conf": 87.0, "fecha": "2024-01-11"},
+  {"lat": 9.7219, "lon": -63.4675, "conf": 96.0, "fecha": "2024-01-11"},
+  {"lat": 9.7284, "lon": -63.4556, "conf": 94.0, "fecha": "2024-01-11"},
+  {"lat": 9.6507, "lon": -63.5521, "conf": 100.0, "fecha": "2024-01-11"},
+  {"lat": 9.736, "lon": -63.4624, "conf": 100.0, "fecha": "2024-01-11"},
+  {"lat": 9.7343, "lon": -63.4495, "conf": 96.0, "fecha": "2024-01-11"},
+  {"lat": 9.73, "lon": -63.457, "conf": 100.0, "fecha": "2024-01-11"},
+  {"lat": 9.7073, "lon": -63.5252, "conf": 95.0, "fecha": "2024-01-11"},
+  {"lat": 9.6579, "lon": -63.5585, "conf": 97.0, "fecha": "2024-01-11"},
+  {"lat": 9.6545, "lon": -63.5327, "conf": 100.0, "fecha": "2024-01-11"},
+  {"lat": 9.6528, "lon": -63.5198, "conf": 88.0, "fecha": "2024-01-11"},
+  {"lat": 9.6576, "lon": -63.5248, "conf": 100.0, "fecha": "2024-01-11"},
+  {"lat": 9.6598, "lon": -63.6172, "conf": 100.0, "fecha": "2024-01-11"},
+  {"lat": 9.6525, "lon": -63.565, "conf": 100.0, "fecha": "2024-01-11"},
+  {"lat": 9.651, "lon": -63.6319, "conf": 100.0, "fecha": "2024-01-11"},
+  {"lat": 9.6492, "lon": -63.6188, "conf": 100.0, "fecha": "2024-01-11"},
+  {"lat": 9.621, "lon": -63.7301, "conf": 100.0, "fecha": "2024-01-11"},
+  {"lat": 9.6192, "lon": -63.7167, "conf": 100.0, "fecha": "2024-01-11"},
+  {"lat": 9.3728, "lon": -64.5269, "conf": 100.0, "fecha": "2024-01-11"},
+  {"lat": 9.6186, "lon": -63.7148, "conf": 87.0, "fecha": "2024-01-11"},
+  {"lat": 9.6518, "lon": -63.6258, "conf": 98.0, "fecha": "2024-01-11"},
+  {"lat": 9.7262, "lon": -63.4631, "conf": 100.0, "fecha": "2024-01-12"},
+  {"lat": 9.7306, "lon": -63.4561, "conf": 86.0, "fecha": "2024-01-12"},
+  {"lat": 9.7288, "lon": -63.4698, "conf": 83.0, "fecha": "2024-01-12"},
+  {"lat": 9.616, "lon": -63.7231, "conf": 100.0, "fecha": "2024-01-12"},
+  {"lat": 9.6144, "lon": -63.7362, "conf": 100.0, "fecha": "2024-01-12"},
+  {"lat": 9.6506, "lon": -63.5369, "conf": 95.0, "fecha": "2024-01-12"},
+  {"lat": 9.6471, "lon": -63.564, "conf": 100.0, "fecha": "2024-01-12"},
+  {"lat": 9.6454, "lon": -63.5775, "conf": 100.0, "fecha": "2024-01-12"},
+  {"lat": 9.6267, "lon": -63.7245, "conf": 100.0, "fecha": "2024-01-12"},
+  {"lat": 9.651, "lon": -63.6193, "conf": 100.0, "fecha": "2024-01-12"},
+  {"lat": 9.6493, "lon": -63.6326, "conf": 100.0, "fecha": "2024-01-12"},
+  {"lat": 9.3784, "lon": -64.5401, "conf": 98.0, "fecha": "2024-01-12"},
+  {"lat": 9.7341, "lon": -63.454, "conf": 90.0, "fecha": "2024-01-12"},
+  {"lat": 9.3818, "lon": -67.9014, "conf": 83.0, "fecha": "2024-01-12"},
+  {"lat": 9.3911, "lon": -67.8999, "conf": 100.0, "fecha": "2024-01-12"},
+  {"lat": 9.4005, "lon": -67.8985, "conf": 86.0, "fecha": "2024-01-12"},
+  {"lat": 9.3805, "lon": -64.5202, "conf": 83.0, "fecha": "2024-01-12"},
+  {"lat": 9.3832, "lon": -64.5368, "conf": 90.0, "fecha": "2024-01-12"},
+  {"lat": 9.3781, "lon": -64.5323, "conf": 98.0, "fecha": "2024-01-12"},
+  {"lat": 9.6176, "lon": -63.7072, "conf": 84.0, "fecha": "2024-01-12"},
+  {"lat": 9.6207, "lon": -63.7263, "conf": 100.0, "fecha": "2024-01-12"},
+  {"lat": 9.6222, "lon": -63.7208, "conf": 100.0, "fecha": "2024-01-12"},
+  {"lat": 9.6466, "lon": -63.5574, "conf": 100.0, "fecha": "2024-01-12"},
+  {"lat": 9.6564, "lon": -63.6159, "conf": 100.0, "fecha": "2024-01-12"},
+  {"lat": 9.653, "lon": -63.6184, "conf": 86.0, "fecha": "2024-01-12"},
+  {"lat": 9.6454, "lon": -63.5707, "conf": 86.0, "fecha": "2024-01-12"},
+  {"lat": 9.6224, "lon": -63.7201, "conf": 97.0, "fecha": "2024-01-12"},
+  {"lat": 9.6248, "lon": -63.7261, "conf": 87.0, "fecha": "2024-01-12"},
+  {"lat": 9.6134, "lon": -63.7279, "conf": 85.0, "fecha": "2024-01-12"},
+  {"lat": 9.3726, "lon": -64.5285, "conf": 84.0, "fecha": "2024-01-12"},
+  {"lat": 9.3698, "lon": -64.5353, "conf": 84.0, "fecha": "2024-01-12"},
+  {"lat": 9.6419, "lon": -63.6203, "conf": 84.0, "fecha": "2024-01-12"},
+  {"lat": 9.6525, "lon": -63.6292, "conf": 85.0, "fecha": "2024-01-12"},
+  {"lat": 9.6433, "lon": -63.5702, "conf": 100.0, "fecha": "2024-01-13"},
+  {"lat": 9.6163, "lon": -63.7276, "conf": 100.0, "fecha": "2024-01-13"},
+  {"lat": 9.6537, "lon": -63.6122, "conf": 99.0, "fecha": "2024-01-13"},
+  {"lat": 9.647, "lon": -63.6517, "conf": 89.0, "fecha": "2024-01-13"},
+  {"lat": 9.6525, "lon": -63.5388, "conf": 85.0, "fecha": "2024-01-13"},
+  {"lat": 9.6455, "lon": -63.5778, "conf": 100.0, "fecha": "2024-01-13"},
+  {"lat": 9.6175, "lon": -63.7351, "conf": 100.0, "fecha": "2024-01-13"},
+  {"lat": 9.6557, "lon": -63.6199, "conf": 100.0, "fecha": "2024-01-13"},
+  {"lat": 9.662, "lon": -63.6145, "conf": 100.0, "fecha": "2024-01-13"},
+  {"lat": 9.6592, "lon": -63.62, "conf": 100.0, "fecha": "2024-01-13"}
+];
+
+    // Inicializar mapa
+    const map = L.map('map', {
+        zoomSnap: 0.5,
+        wheelDebounceTime: 150
+    }).setView([10, -66], 7);
+
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution: '© OpenStreetMap'
+    }).addTo(map);
+
+    // Leyenda integrada en Leaflet
+    const legend = L.control({position: 'bottomright'});
+    legend.onAdd = function () {
+        const div = L.DomUtil.create('div', 'legend');
+        div.innerHTML = `
+            <strong>Nivel de Confianza</strong><br>
+            <div class="legend-item"><div class="legend-color" style="background:#ff0000"></div> Alta (95-100%)</div>
+            <div class="legend-item"><div class="legend-color" style="background:#ff9900"></div> Media (85-94%)</div>
+            <div class="legend-item"><div class="legend-color" style="background:#ffff00"></div> Baja (&lt;85%)</div>
+        `;
+        return div;
+    };
+    legend.addTo(map);
+
+    // Renderizar puntos
+    const markers = misPuntos.map(p => {
+        let color = p.conf >= 95 ? "#ff0000" : (p.conf >= 85 ? "#ff9900" : "#ffff00");
+        let radius = p.conf >= 95 ? 8 : 6;
+
+        return L.circleMarker([p.lat, p.lon], {
+            radius: radius,
+            fillColor: color,
+            color: "#333",
+            weight: 1,
+            fillOpacity: 0.9
+        }).bindPopup(`
+            <div class="popup-header">
+                <img src="https://cdn-icons-png.flaticon.com/512/785/785116.png" width="16"> 
+                Foco Detectado
+            </div>
+            <strong>Confianza:</strong> ${p.conf}%<br>
+            <strong>Fecha:</strong> ${p.fecha}<br>
+            <strong>Coordenadas:</strong> ${p.lat.toFixed(3)}, ${p.lon.toFixed(3)}
+        `);
+    });
+
+    const group = L.featureGroup(markers).addTo(map);
+    map.fitBounds(group.getBounds(), {padding: [30, 30]});
+
+</script>
+</body>
+</html>
